@@ -2817,6 +2817,17 @@ def send_payment_link(request,apikey):
                     return HttpResponse(json.dumps(jsondata), content_type='application/json')
                 cache.set(cache_key, datetime.now()+timedelta(seconds=settings.SEND_EMAIL_RATE_LIMIT), timeout=settings.SEND_EMAIL_RATE_LIMIT)
 
+                try:
+                    basket = basket_models.Basket.objects.get(id=int(basket_id))
+                    if not basket.status in (basket_models.Basket.OPEN, basket_models.Basket.FROZEN, basket_models.Basket.SAVED):
+                        jsondata['status'] = 409
+                        jsondata['message'] = f"Basket status is {basket.status}; payment can no longer be taken - it may have already been paid."
+                        jsondata['data'] = {}  
+                        return HttpResponse(json.dumps(jsondata), content_type='application/json')
+                except:
+                    print("No basket to validate with")
+
+
                 if settings.SEND_DIRECT_BPOINT_LINK: #NOTE this is set to False by default
                     try:
                         basket = basket_models.Basket.objects.get(id=int(basket_id))

@@ -262,7 +262,7 @@ class PaymentDetailsView(CorePaymentDetailsView):
 
         if request.POST.get('action', '') == 'place_order':
             if self.checkout_session.payment_method() == 'card':
-                return self.do_place_order(request)
+                return self.do_place_order(request) 
             else:
                 return self.handle_place_order_submission(request)
         # Validate the payment method
@@ -361,7 +361,9 @@ class PaymentDetailsView(CorePaymentDetailsView):
         is invalid and needs to be re-rendered with form errors showing.
         """
         self.preview = False
+        error = kwargs.get("error", None)
         ctx = self.get_context_data(**kwargs)
+        ctx["error"] = error
         #self.template_name = "checkout/payment_messgaes.html"
         self.template_name = "checkout/preview-ledger-api.html"
         return self.render_to_response(ctx)
@@ -470,6 +472,7 @@ class PaymentDetailsView(CorePaymentDetailsView):
                 self.doInvoice(order_number,total)
             else:
                 logger.info('Order #%s: handling payment --> else', order_number)
+
                 if method == 'card':
                     try:
                         #Generate Invoice
@@ -495,7 +498,7 @@ class PaymentDetailsView(CorePaymentDetailsView):
                         # START - need to grab user from api after verifing API KEYS
                         #user = EmailUser.objects.get(email='jason.moore@dbca.wa.gov.au')
                         # END - need to grab user from api after verifing API KEYS
-                            
+
                         # Get the payment action for bpoint
                         card_method = self.checkout_session.card_method()
                         # Check if the user is paying using a stored card
@@ -614,6 +617,13 @@ class PaymentDetailsView(CorePaymentDetailsView):
             "Basket tax must be set before a user can place an order")
         assert shipping_charge.is_tax_known, (
             "Shipping charge tax must be set before a user can place an order")
+
+        #we need to check the basket status before we take payment
+        if not basket.status in (Basket.OPEN, Basket.FROZEN, Basket.SAVED):
+            if payment_api_wrapper == 'true':
+                return self.render_payment_message(self.request, error=f"Create Payment Request failed: basket status is {basket.status}; payment can no longer be taken - it may have already been paid.",)
+            else:
+                return self.render_payment_details(self.request, error=f"Create Payment Request failed: basket status is {basket.status}; payment can no longer be taken - it may have already been paid.", **payment_kwargs)
 
         # We generate the order number first as this will be used
         # in payment requests (ie before the order model has been
@@ -792,6 +802,7 @@ class ProcessPaymentHPPView(views.APIView):
     def post(self, request, *args, **kwargs):
         print ("HPP Process payment")
         basket_total = '0.00'
+        basket_status = None
         # print (request.POST)                 
         # print (request.GET)         
 
@@ -814,8 +825,9 @@ class ProcessPaymentHPPView(views.APIView):
                         pk=basket_id
                     )                    
                     if basket.status == Basket.OPEN or basket.status == Basket.FROZEN or basket.status == Basket.SAVED:
-                        pass
+                        basket_status = basket.status
                     else:
+                        basket_status = basket.status
                         raise ValueError("Basket status is not valid")
 
 
@@ -908,8 +920,25 @@ class ProcessPaymentHPPView(views.APIView):
                                     data = {"raw": resp.text}
 
                                 if not resp.ok:
-                                    raise RuntimeError(
-                                        f"Create Payment Request failed (HTTP {resp.status_code}): {data}"
+                                    #raise RuntimeError(
+                                    #    f"Create Payment Request failed (HTTP {resp.status_code}): {data}"
+                                    #)
+                                    #if a basket_status is set and is invalid, return appropriate error message
+                                    if basket_status:
+                                        if basket_status == Basket.SUBMITTED or basket_status == Basket.MERGED:
+                                            return Response(
+                                                {
+                                                    "hpp_redirect_url": None,
+                                                    "status": 409,
+                                                    "error": f"Create Payment Request failed: basket status is {basket_status}; payment can no longer be taken - it may have already been paid.",
+                                                }
+                                            )
+                                    return Response(
+                                        {
+                                            "hpp_redirect_url": None,
+                                            "status": resp.status_code,
+                                            "error": f"Create Payment Request failed: {data}",
+                                        }
                                     )
 
                                 authkey = data.get('authkey')
@@ -940,8 +969,25 @@ class ProcessPaymentHPPView(views.APIView):
                                     data = {"raw": resp.text}
 
                                 if not resp.ok:
-                                    raise RuntimeError(
-                                        f"Create Payment Request failed (HTTP {resp.status_code}): {data}"
+                                    #raise RuntimeError(
+                                    #    f"Create Payment Request failed (HTTP {resp.status_code}): {data}"
+                                    #)
+                                    #if a basket_status is set and is invalid, return appropriate error message
+                                    if basket_status:
+                                        if basket_status == Basket.SUBMITTED or basket_status == Basket.MERGED:
+                                            return Response(
+                                                {
+                                                    "hpp_redirect_url": None,
+                                                    "status": 409,
+                                                    "error": f"Create Payment Request failed: basket status is {basket_status}; payment can no longer be taken - it may have already been paid.",
+                                                }
+                                            )
+                                    return Response(
+                                        {
+                                            "hpp_redirect_url": None,
+                                            "status": resp.status_code,
+                                            "error": f"Create Payment Request failed: {data}",
+                                        }
                                     )
 
                                 attach_hpp_config_url = settings.BPOINT_HPP_BASE_URL+"/txns/authkeys/{}/hpp-configuration-with-webhook".format(authkey)
@@ -967,8 +1013,25 @@ class ProcessPaymentHPPView(views.APIView):
                                     data = {"raw": resp.text}
                                                             
                                 if not resp.ok:
-                                    raise RuntimeError(
-                                        f"Create Payment Request failed (HTTP {resp.status_code}): {data}"
+                                    #raise RuntimeError(
+                                    #    f"Create Payment Request failed (HTTP {resp.status_code}): {data}"
+                                    #)
+                                    #if a basket_status is set and is invalid, return appropriate error message
+                                    if basket_status:
+                                        if basket_status == Basket.SUBMITTED or basket_status == Basket.MERGED:
+                                            return Response(
+                                                {
+                                                    "hpp_redirect_url": None,
+                                                    "status": 409,
+                                                    "error": f"Create Payment Request failed: basket status is {basket_status}; payment can no longer be taken - it may have already been paid.",
+                                                }
+                                            )
+                                    return Response(
+                                        {
+                                            "hpp_redirect_url": None,
+                                            "status": resp.status_code,
+                                            "error": f"Create Payment Request failed: {data}",
+                                        }
                                     )
                                 return Response({"hpp_redirect_url": data, "status": 200})
             
