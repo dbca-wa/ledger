@@ -59,6 +59,8 @@ from ledger.checkout.utils import CheckoutSessionData, create_basket_session_v2
 from ledger.payments.facade import invoice_facade
 from ledger.payments.utils import systemid_check, LinkedInvoiceCreate
 from ledger.payments import helpers
+from ledger.basket.models import Basket
+from django.core.signing import Signer
 
 #from oscar.core.loading import get_model
 #Bankcard = get_model('payment','Bankcard')
@@ -1444,8 +1446,20 @@ def delete_card_token(request,apikey):
             data = json.loads(request.POST.get('data', "{}"))
             card_token_id = request.POST.get('card_token_id', None)
             user_logged_in = request.POST.get('user_logged_in', None)
+            basket_hash = request.POST.get('basket_hash', None)
+
+            try:
+                basket_id = Signer(sep='|').unsign(basket_hash)                   
+                basket = Basket.objects.get(
+                    pk=basket_id
+                )   
+                user_id = basket.owner.id
+            except:
+                #defaults to provided logged in user if issue with basket retrieval (for compatibility with old ledger api client implementations as well)
+                user_id = int(user_logged_in)
+
             PAYMENT_INTERFACE_SYSTEM_PROJECT_CODE = request.POST.get('PAYMENT_INTERFACE_SYSTEM_PROJECT_CODE',None)
-            email_user_obj = models.EmailUser.objects.filter(id=int(user_logged_in))
+            email_user_obj = models.EmailUser.objects.filter(id=user_id)
             user = None
             if email_user_obj.count() > 0:
                 user=email_user_obj[0]
@@ -1691,7 +1705,20 @@ def get_card_tokens_for_user(request,apikey):
             OracleInterfaceSystem = payment_models.OracleInterfaceSystem.objects.filter(system_id=PAYMENT_INTERFACE_SYSTEM_PROJECT_CODE)
             
             payment_gateway_type = OracleInterfaceSystem[0].payment_gateway_type
-            email_user_obj = models.EmailUser.objects.filter(id=int(user_logged_in))
+
+            basket_hash = request.POST.get('basket_hash', None)
+            
+            try:
+                basket_id = Signer(sep='|').unsign(basket_hash)                   
+                basket = Basket.objects.get(
+                    pk=basket_id
+                )   
+                user_id = basket.owner.id
+            except:
+                #defaults to provided logged in user if issue with basket retrieval (for compatibility with old ledger api client implementations as well)
+                user_id = int(user_logged_in)
+
+            email_user_obj = models.EmailUser.objects.filter(id=user_id)
             user = None
             if email_user_obj.count() > 0:
                 user=email_user_obj[0]
