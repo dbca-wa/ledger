@@ -105,7 +105,7 @@ var ledger = {
                             for (let i = 0; i < data['card_tokens'].length; i++) {
                               cardtokens_html+= "<tr>";
                               token_id = "'"+data['card_tokens'][i]['id']+"'";
-                              cardtokens_html+= '<td style="padding: 5px;"><input  type="radio" name="card" value="'+token_id+'" /> Use card ending '+data['card_tokens'][i]['last_digits']+' with expiry '+data['card_tokens'][i]['expiry_date']+'</td><td> <A href="javascript:void(0);" onclick="ledger.deleteCardToken('+token_id+');">Delete this card</a></td>';
+                              cardtokens_html+= '<td style="padding: 5px;"><input  type="radio" name="card" value="'+token_id+'" /> Use card with expiry '+data['card_tokens'][i]['expiry_date']+'</td><td> <A href="javascript:void(0);" onclick="ledger.deleteCardToken('+token_id+');">Delete this card</a></td>';
                               cardtokens_html+= "</tr>";
                             }
                             $('#cardtokens').html(cardtokens_html);
